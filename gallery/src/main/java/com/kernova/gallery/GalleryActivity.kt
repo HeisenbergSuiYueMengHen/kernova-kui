@@ -105,6 +105,7 @@ class GalleryActivity : ComponentActivity() {
                                     Text("辅助信息 13 / 19", style = type.bodySmall)
                                 }
                                 1 -> {
+                                    InteractionSamples()
                                     Text("工具入口", style = type.titleMedium)
                                     KPanel {
                                         KToolEntry(Glyph.File, "图片转 PDF", "点按查看任务状态") { tab = 2 }
@@ -138,6 +139,32 @@ class GalleryActivity : ComponentActivity() {
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InteractionSamples() {
+    val reveal = rememberRevealState()
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var history by rememberSaveable { mutableStateOf(true) }
+    var rows by remember { mutableStateOf(listOf("旅行笔记.pdf", "旅行笔记 • 2026 年冬天的第二版.pdf")) }
+    var opened by remember { mutableStateOf("") }
+    Column(Modifier.revealHost(reveal), verticalArrangement=Arrangement.spacedBy(10.dp)) {
+        rows.forEach { name ->
+            key(name) {
+                KRevealRow(name, name, reveal, "移除", { opened = name }, { rows = rows - name }) {
+                    KBadge(Glyph.File)
+                    Text(name, Modifier.weight(1f).padding(start=12.dp), style=type.titleMedium)
+                }
+            }
+        }
+        if (rows.size < 2) TextButton(onClick={ rows=listOf("旅行笔记.pdf", "旅行笔记 • 2026 年冬天的第二版.pdf") }) { Text("撤销") }
+        if (opened.isNotBlank()) Text("已打开 $opened")
+        KPanel {
+            KFoldRow(Glyph.Settings, "偏好", expanded, { expanded=it }) {
+                KSwitchRow(Glyph.History,"记录历史",history) { history=it }
             }
         }
     }

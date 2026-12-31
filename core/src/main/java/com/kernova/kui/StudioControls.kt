@@ -3,6 +3,9 @@ package com.kernova.kui
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -29,75 +32,49 @@ fun KSpringDock(
     choose: (Int) -> Unit,
     editor: Boolean = false,
 ) {
-    val position by
-        animateFloatAsState(
-            selected.toFloat(),
-            spring(dampingRatio = .64f, stiffness = 410f),
-            label = "dock",
-        )
-    val tint = if (editor) Color(0xff96c3ff) else colors.primary
-    val color = if (editor) Color(0xff304870) else colors.primaryContainer
+    if (items.isEmpty()) return
+    val target = selected.coerceIn(items.indices)
+    val position by animateFloatAsState(target.toFloat(),
+        spring(dampingRatio = .82f, stiffness = 490f, visibilityThreshold = .0015f),
+        label = "KUI selection")
+    val tint = if (editor) Color(0xffe0edff) else colors.onPrimaryContainer
+    val fill = if (editor) Color(0xff304e78) else colors.primaryContainer
     val panel = if (editor) Color(0xff191f2b) else colors.surface
     val inactive = if (editor) Color(0xffbbc4d4) else colors.onSurfaceVariant
-    BoxWithConstraints(
-        Modifier.fillMaxWidth()
-            .background(panel)
-            .navigationBarsPadding()
-            .padding(horizontal = 8.dp, vertical = 8.dp)
-    ) {
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth().background(panel).navigationBarsPadding()
+        .padding(horizontal = 8.dp, vertical = 7.dp)) {
         val slot = maxWidth / items.size
-        val w = if (editor) minOf(slot - 5.dp, 86.dp) else minOf(slot * .75f, 70.dp)
-        val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == LayoutDirection.Rtl
-        Box(
-            Modifier.width(w)
-                .height(if (editor) 56.dp else 32.dp)
-                .absoluteOffset {
-                    IntOffset(
-                        ((if (rtl) items.lastIndex - position else position) * slot.toPx() +
-                                (slot.toPx() - w.toPx()) / 2)
-                            .roundToInt(),
-                        0,
-                    )
-                }
-                .graphicsLayer { scaleX = 1f + min(.2f, abs(selected - position) * .19f) }
-                .background(color, RoundedCornerShape(if (editor) 18.dp else 50.dp))
-        )
-        Row(Modifier.fillMaxWidth().selectableGroup()) {
+        val labels = slot >= (36 * fontScale + 4).dp && maxHeight >= 56.dp
+        val pill = minOf(slot - 6.dp, (82 + 14 * (fontScale - 1)).dp)
+        Row(Modifier.fillMaxWidth().selectableGroup().drawBehind {
+            val step = size.width / items.size
+            val index = if (layoutDirection == LayoutDirection.Rtl) items.lastIndex - position else position
+            val width = min(step - 4.dp.toPx(), pill.toPx() + min(5.dp.toPx(), abs(position - target) * 5.dp.toPx()))
+            val left = ((index + .5f) * step - width / 2).coerceIn(0f, max(0f, size.width - width))
+            val r = min(22.dp.toPx(), size.height / 2)
+            drawRoundRect(fill, Offset(left, 0f), Size(width, size.height), CornerRadius(r))
+        }) {
             items.forEachIndexed { i, v ->
-                val active = i == selected
-                val scale by
-                    animateFloatAsState(
-                        if (active) 1.12f else 1f,
-                        spring(.47f, 380f),
-                        label = "icon",
-                    )
-                val c by animateColorAsState(if (active) tint else inactive, label = "tone")
-                Column(
-                    Modifier.weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .selectable(active, role = Role.Tab, onClick = { choose(i) })
-                        .heightIn(min = 56.dp),
+                val active = i == target
+                val source = remember { MutableInteractionSource() }
+                val down by source.collectIsPressedAsState()
+                val scale by animateFloatAsState(when {
+                    down -> .88f
+                    active -> 1.055f
+                    else -> 1f
+                }, if (down) tween(78) else spring(.78f, 650f), label = "dock icon")
+                val c by animateColorAsState(if (active) tint else inactive, tween(130), label = "tone")
+                Column(Modifier.weight(1f).heightIn(min=48.dp)
+                    .selectable(active, interactionSource=source, indication=null, role=Role.Tab,
+                        onClick={ if (!active) choose(i) })
+                    .padding(vertical = 5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Box(Modifier.height(32.dp), contentAlignment = Alignment.Center) {
-                        KIcon(
-                            v.icon,
-                            modifier =
-                                Modifier.size(22.dp).graphicsLayer {
-                                    scaleX = scale
-                                    scaleY = scale
-                                },
-                            tint = c,
-                        )
-                    }
-                    Text(
-                        v.label,
-                        color = c,
-                        fontSize = 12.sp,
-                        lineHeight = 18.sp,
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                    )
+                    verticalArrangement = Arrangement.Center) {
+                    KIcon(v.icon, if (labels) null else v.label,
+                        Modifier.size(24.dp).graphicsLayer { scaleX=scale; scaleY=scale }, c)
+                    if (labels) Text(v.label, color=c, maxLines=1, fontSize=15.sp,
+                        lineHeight=21.sp, fontWeight=if (active) FontWeight.Bold else FontWeight.Medium)
                 }
             }
         }
@@ -114,7 +91,11 @@ fun KInspector(mode: String, content: @Composable (String) -> Unit) {
         },
         label = "contextual controls",
     ) {
-        content(it)
+        Box(if (it == mode) Modifier else Modifier.clearAndSetSemantics { }.pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+            }
+        }) { content(it) }
     }
 }
 
@@ -145,7 +126,7 @@ fun KChoiceStrip(options: List<String>, selected: Int, change: (Int) -> Unit) {
                 Text(
                     label,
                     color = if (active) Color(0xff0c2b54) else Color(0xffe7edfb),
-                    style = type.bodyMedium,
+                    style = type.bodyLarge,
                     fontWeight = FontWeight.Medium,
                     modifier =
                         Modifier.background(fill, CircleShape)
@@ -287,7 +268,7 @@ fun KTrimTimeline(
                                 else -> 0
                             }
                         if (side == 0) onSeek(pos.coerceIn(0f, 1f))
-                        drag(first.id) { event ->
+                        val finished = drag(first.id) { event ->
                             val x = (event.position.x / size.width).coerceIn(0f, 1f)
                             if (side < 0) a = x.coerceIn(0f, max(0f, b - minimum))
                             if (side > 0) b = x.coerceIn(min(1f, a + minimum), 1f)
@@ -300,7 +281,8 @@ fun KTrimTimeline(
                             )
                             event.consume()
                         }
-                        if (side != 0) onCommit(a, b)
+                        if (!finished) { a = start; b = end }
+                        else if (side != 0 && (a != start || b != end)) onCommit(a, b)
                     }
                 }
         ) {

@@ -37,7 +37,7 @@ fun KPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() ->
 fun KToolEntry(
     icon: Glyph,
     title: String,
-    detail: String = "",
+    @Suppress("UNUSED_PARAMETER") detail: String = "",
     tint: Color = colors.primary,
     modifier: Modifier = Modifier,
     action: () -> Unit,
@@ -51,12 +51,7 @@ fun KToolEntry(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         KBadge(icon, tint, 42)
-        Column(Modifier.weight(1f)) {
-            Text(title, style = type.titleMedium)
-            if (detail.isNotBlank())
-                Text(detail, style = type.bodySmall, color = colors.onSurfaceVariant)
-        }
-        KIcon(Glyph.Right, modifier = Modifier.size(18.dp), tint = colors.outline)
+        Text(title, style = type.titleMedium, modifier = Modifier.weight(1f))
     }
 }
 
@@ -67,7 +62,7 @@ fun KActionBar(
     leading: (@Composable () -> Unit)? = null,
     action: () -> Unit,
 ) {
-    Surface(color = colors.surface, shadowElevation = 1.dp) {
+    Surface(color = colors.surface, shadowElevation = 0.dp) {
         Row(
             Modifier.fillMaxWidth()
                 .navigationBarsPadding()
@@ -104,10 +99,10 @@ fun KStatePanel(
     ) {
         KBadge(icon, side = 58)
         Text(title, style = type.titleMedium)
-        Text(
+        if (body.isNotBlank()) Text(
             body,
             color = colors.onSurfaceVariant,
-            style = type.bodyMedium,
+            style = type.bodyLarge,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
         if (button != null) FilledTonalButton(onClick = action) { Text(button) }
@@ -139,7 +134,7 @@ fun KTaskRow(
                 Text(
                     if (stopping) "正在停止…" else detail + if (total > 0) "  $done / $total" else "",
                     modifier = Modifier.weight(1f),
-                    style = type.bodyMedium,
+                    style = type.bodyLarge,
                     color = colors.onSurfaceVariant,
                 )
                 if (cancel != null) TextButton(onClick = cancel, enabled = !stopping) { Text("取消") }
@@ -168,7 +163,7 @@ fun KResultPanel(
                 KIcon(if (success) Glyph.Done else Glyph.Warning, tint = tone)
             }
             Text(title, style = type.titleLarge)
-            Text(description, style = type.bodyMedium, color = colors.onSurfaceVariant)
+            Text(description, style = type.bodyLarge, color = colors.onSurfaceVariant)
             actions()
         }
     }
@@ -189,7 +184,7 @@ fun KAppScaffold(
     BoxWithConstraints(
         Modifier.fillMaxSize().background(colors.background).displayCutoutPadding()
     ) {
-        val rail = maxWidth >= 600.dp && maxHeight >= 420.dp && destinations.isNotEmpty()
+        val rail = maxWidth >= 600.dp && maxHeight >= (100 + destinations.size * 76).dp && destinations.isNotEmpty()
         Row {
             if (rail)
                 NavigationRail(containerColor = colors.surface) {
@@ -208,10 +203,7 @@ fun KAppScaffold(
                 topBar = { Box(Modifier.statusBarsPadding()) { header() } },
                 bottomBar = {
                     if (destinations.isNotEmpty() && !rail) {
-                        Column {
-                            HorizontalDivider(color = colors.outlineVariant)
-                            KSpringDock(destinations, selected, onChange)
-                        }
+                        KSpringDock(destinations, selected, onChange)
                     } else if (destinations.isEmpty()) bottom()
                 },
                 snackbarHost = snackbar,
